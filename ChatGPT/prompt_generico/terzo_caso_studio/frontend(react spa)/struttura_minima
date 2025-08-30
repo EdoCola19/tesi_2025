@@ -1,0 +1,10 @@
+frontend/
+├── src/
+│   ├── components/
+│   │   ├── Login.jsx
+│   │   └── ProductList.jsx
+│   ├── App.jsx
+│   ├── index.js
+│   └── api.js
+├── package.json
+└── .env.example

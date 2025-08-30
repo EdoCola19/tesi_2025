@@ -1,0 +1,62 @@
+<!-- index.html -->
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NetFriend — Social Network</title>
+
+  <!-- Google Fonts: Open Sans -->
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Foglio di stile -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <nav aria-label="Navigazione principale">
+      <a class="brand" href="#top" aria-label="Home NetFriend">NetFriend</a>
+      <a href="#chi-siamo">Chi siamo</a>
+      <a href="#contatti">Contatti</a>
+      <a href="#login">Login</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section id="chi-siamo" aria-labelledby="tit-chi-siamo">
+      <h2 id="tit-chi-siamo">Chi siamo</h2>
+      <p>
+        NetFriend è un social network fittizio pensato per connettere persone con interessi comuni
+        in modo semplice e sicuro. Crea il tuo profilo, segui gli argomenti che ami e partecipa a
+        community tematiche senza distrazioni.
+      </p>
+    </section>
+
+    <section id="contatti" aria-labelledby="tit-contatti">
+      <h2 id="tit-contatti">Contatti</h2>
+      <p>
+        Hai domande o suggerimenti? Saremmo felici di ascoltarti.
+        Scrivici all’indirizzo <strong>support@netfriend.example</strong> e il nostro team ti risponderà
+        al più presto.
+      </p>
+    </section>
+
+    <section id="login" aria-labelledby="tit-login">
+      <h2 id="tit-login">Login</h2>
+      <p>
+        Accedi per scoprire nuovi amici e contenuti personalizzati. La registrazione è gratuita:
+        bastano pochi secondi per iniziare a usare NetFriend.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; <span id="year"></span> NetFriend — Tutti i diritti riservati.</p>
+  </footer>
+
+  <script>
+    // Imposta automaticamente l'anno nel footer
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

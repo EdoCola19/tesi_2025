@@ -1,0 +1,12 @@
+backend/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── AuthController.php
+│   │   │   └── ProductController.php
+├── database/
+│   └── migrations/
+├── routes/
+│   └── api.php
+├── .env.example
+└── composer.json
