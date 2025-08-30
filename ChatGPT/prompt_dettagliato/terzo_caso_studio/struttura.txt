@@ -1,0 +1,55 @@
+backend/ (Laravel 11)
+├─ app/
+│  ├─ Http/
+│  │  ├─ Controllers/ AuthController.php, ProductController.php
+│  │  ├─ Middleware/
+│  │  └─ Requests/ ProductStoreRequest.php, ProductUpdateRequest.php
+│  ├─ Models/ Product.php
+│  └─ Providers/ RouteServiceProvider.php
+├─ config/ cors.php, sanctum.php
+├─ database/
+│  ├─ migrations/ 2025_08_24_000000_create_products_table.php
+│  └─ seeders/ ProductSeeder.php, UserSeeder.php
+├─ routes/
+│  ├─ api.php
+│  └─ web.php
+├─ tests/Feature/
+│  ├─ AuthTest.php
+│  └─ ProductTest.php
+├─ .env.example
+├─ phpunit.xml
+└─ .php-cs-fixer.dist.php
+
+frontend/ (Vite + React 18 + TS)
+├─ src/
+│  ├─ api/
+│  │  ├─ axios.ts
+│  │  └─ products.ts
+│  ├─ auth/
+│  │  ├─ AuthProvider.tsx
+│  │  └─ useAuth.ts
+│  ├─ components/
+│  │  ├─ Navbar.tsx
+│  │  ├─ ProtectedRoute.tsx
+│  │  ├─ Table.tsx
+│  │  ├─ Form.tsx
+│  │  ├─ Loader.tsx
+│  │  └─ Toast.tsx
+│  ├─ pages/
+│  │  ├─ Home.tsx
+│  │  ├─ Login.tsx
+│  │  ├─ Dashboard.tsx
+│  │  ├─ ProductsList.tsx
+│  │  └─ ProductForm.tsx
+│  ├─ router.tsx
+│  ├─ App.tsx
+│  └─ main.tsx
+├─ tests/
+│  ├─ login.test.tsx
+│  └─ productsList.test.tsx
+├─ index.html
+├─ vite.config.ts
+├─ tsconfig.json
+├─ .env.example
+├─ .eslintrc.cjs
+└─ .prettierrc

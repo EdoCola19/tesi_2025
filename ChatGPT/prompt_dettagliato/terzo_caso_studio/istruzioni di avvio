@@ -1,0 +1,20 @@
+backend:
+cd backend
+composer create-project laravel/laravel .
+composer require laravel/sanctum
+php artisan vendor:publish --provider="Laravel\Sanctum\SanctumServiceProvider"
+cp .env.example .env
+# → imposta DB_*, SESSION_DOMAIN=localhost, SANCTUM_STATEFUL_DOMAINS=localhost:5173
+php artisan key:generate
+php artisan migrate
+php artisan db:seed --class=UserSeeder
+php artisan db:seed --class=ProductSeeder
+php artisan serve --host=127.0.0.1 --port=8000
+
+frontend:
+cd frontend
+npm create vite@latest . -- --template react-ts
+npm i @tanstack/react-query axios react-router-dom
+cp .env.example .env
+npm i -D eslint prettier @types/node @testing-library/react @testing-library/jest-dom vitest jsdom @testing-library/user-event
+npm run dev -- --host

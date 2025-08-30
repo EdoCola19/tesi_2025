@@ -1,0 +1,21 @@
+connecthub-modern/
+├── backend/                    # Express.js API
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── config/
+│   ├── server.js
+│   ├── package.json
+│   └── .env.example
+├── frontend/                   # Vue.js SPA
+│   ├── src/
+│   │   ├── components/
+│   │   ├── views/
+│   │   ├── router/
+│   │   ├── services/
+│   │   ├── store/
+│   │   └── App.vue
+│   ├── public/
+│   └── package.json
+└── README.md

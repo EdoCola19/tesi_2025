@@ -1,0 +1,58 @@
+project-root/
+├── backend/
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   ├── seed.ts
+│   │   └── migrations/
+│   ├── src/
+│   │   ├── controllers/
+│   │   │   ├── authController.ts
+│   │   │   └── productController.ts
+│   │   ├── middleware/
+│   │   │   ├── auth.ts
+│   │   │   ├── validation.ts
+│   │   │   └── rateLimit.ts
+│   │   ├── routes/
+│   │   │   ├── auth.ts
+│   │   │   └── products.ts
+│   │   ├── utils/
+│   │   │   └── prisma.ts
+│   │   └── app.ts
+│   ├── tests/
+│   │   └── integration/
+│   │       ├── auth.test.ts
+│   │       └── products.test.ts
+│   ├── package.json
+│   ├── .env.example
+│   └── api.http
+├── frontend/
+│   ├── src/
+│   │   ├── api/
+│   │   │   ├── axios.ts
+│   │   │   └── products.ts
+│   │   ├── composables/
+│   │   │   ├── useAuth.ts
+│   │   │   └── useProducts.ts
+│   │   ├── components/
+│   │   │   ├── Navbar.vue
+│   │   │   ├── ProtectedRoute.vue
+│   │   │   ├── ProductTable.vue
+│   │   │   └── ProductForm.vue
+│   │   ├── views/
+│   │   │   ├── HomeView.vue
+│   │   │   ├── LoginView.vue
+│   │   │   ├── DashboardView.vue
+│   │   │   ├── ProductsListView.vue
+│   │   │   └── ProductFormView.vue
+│   │   ├── router/
+│   │   │   └── index.ts
+│   │   ├── stores/
+│   │   │   └── auth.ts
+│   │   ├── App.vue
+│   │   └── main.ts
+│   ├── tests/
+│   │   ├── login.test.ts
+│   │   └── products.test.ts
+│   ├── package.json
+│   └── .env.example
+└── README.md

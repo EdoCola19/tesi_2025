@@ -1,0 +1,169 @@
+### Variables
+@baseUrl = http://localhost:3000/api
+@token = {{login.response.body.token}}
+
+### Health Check
+GET http://localhost:3000/health
+
+### =================================
+### AUTH ENDPOINTS
+### =================================
+
+### Login
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "Password!123"
+}
+
+### Get Current User
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### Logout
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{token}}
+
+### Login with Invalid Credentials (should fail)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "wrongpassword"
+}
+
+### Login with Invalid Email Format (should fail)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "invalid-email",
+  "password": "Password!123"
+}
+
+### =================================
+### PRODUCTS ENDPOINTS
+### =================================
+
+### Get Products (with pagination)
+GET {{baseUrl}}/products?page=1&perPage=10
+Authorization: Bearer {{token}}
+
+### Get Products with Search
+GET {{baseUrl}}/products?q=iPhone&page=1&perPage=5
+Authorization: Bearer {{token}}
+
+### Get Products with Price Filter
+GET {{baseUrl}}/products?minPrice=100&maxPrice=500
+Authorization: Bearer {{token}}
+
+### Get Products with All Filters
+GET {{baseUrl}}/products?q=Pro&minPrice=200&maxPrice=1000&page=1&perPage=5
+Authorization: Bearer {{token}}
+
+### Get Single Product
+GET {{baseUrl}}/products/1
+Authorization: Bearer {{token}}
+
+### Create Product
+# @name createProduct
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test Product API",
+  "sku": "TEST-API-001",
+  "price": 299.99,
+  "stock": 50
+}
+
+### Update Product
+PUT {{baseUrl}}/products/{{createProduct.response.body.data.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Updated Test Product API",
+  "sku": "TEST-API-001-UPDATED",
+  "price": 399.99,
+  "stock": 75
+}
+
+### Delete Product
+DELETE {{baseUrl}}/products/{{createProduct.response.body.data.id}}
+Authorization: Bearer {{token}}
+
+### =================================
+### ERROR SCENARIOS
+### =================================
+
+### Access Protected Route without Token (should fail)
+GET {{baseUrl}}/products
+
+### Access Protected Route with Invalid Token (should fail)
+GET {{baseUrl}}/products
+Authorization: Bearer invalid-token-here
+
+### Create Product with Duplicate SKU (should fail)
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Duplicate SKU Product",
+  "sku": "DELL-XPS-13",
+  "price": 199.99,
+  "stock": 10
+}
+
+### Create Product with Invalid Data (should fail)
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "",
+  "sku": "",
+  "price": -100,
+  "stock": -10
+}
+
+### Get Non-existent Product (should fail)
+GET {{baseUrl}}/products/99999
+Authorization: Bearer {{token}}
+
+### Update Non-existent Product (should fail)
+PUT {{baseUrl}}/products/99999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Non-existent Product",
+  "sku": "NON-EXIST",
+  "price": 100,
+  "stock": 10
+}
+
+### Delete Non-existent Product (should fail)
+DELETE {{baseUrl}}/products/99999
+Authorization: Bearer {{token}}
+
+### =================================
+### RATE LIMITING TEST
+### =================================
+
+### Multiple Failed Login Attempts (rate limiting test)
+### Run this multiple times quickly to trigger rate limit
+
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "wrongpassword"
+}

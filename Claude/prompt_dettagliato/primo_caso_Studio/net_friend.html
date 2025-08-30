@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetFriend - Il Social Network per Tutti</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Open Sans', sans-serif;
+            line-height: 1.6;
+            color: #333333;
+            background-color: #f4f4f4;
+        }
+
+        /* Header e Navigation */
+        header {
+            background-color: #004080;
+            color: white;
+            padding: 1rem 0;
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 1000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        nav {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            font-weight: 400;
+            transition: color 0.3s ease, transform 0.3s ease;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+        }
+
+        .nav-links a:hover {
+            color: #87CEEB;
+            background-color: rgba(255,255,255,0.1);
+            transform: translateY(-2px);
+        }
+
+        /* Main Content */
+        main {
+            margin-top: 80px;
+            padding: 2rem 0;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+
+        section {
+            background: white;
+            margin: 2rem 0;
+            padding: 3rem 2rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        section:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+        }
+
+        h2 {
+            color: #004080;
+            font-size: 2.2rem;
+            margin-bottom: 1.5rem;
+            font-weight: 600;
+        }
+
+        p {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            margin-bottom: 1rem;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* Hero Section */
+        .hero {
+            background: linear-gradient(135deg, #004080 0%, #0066cc 100%);
+            color: white;
+            padding: 4rem 2rem;
+            text-align: center;
+            margin: 0;
+            border-radius: 0;
+        }
+
+        .hero h1 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+
+        .hero p {
+            font-size: 1.3rem;
+            opacity: 0.9;
+        }
+
+        /* CTA Button */
+        .cta-button {
+            display: inline-block;
+            background-color: white;
+            color: #004080;
+            padding: 1rem 2rem;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: 600;
+            margin-top: 2rem;
+            transition: all 0.3s ease;
+            font-size: 1.1rem;
+        }
+
+        .cta-button:hover {
+            background-color: #87CEEB;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        /* Footer */
+        footer {
+            background-color: #004080;
+            color: white;
+            text-align: center;
+            padding: 2rem;
+            margin-top: 3rem;
+        }
+
+        footer p {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        /* Responsive Design */
+        @media screen and (max-width: 768px) {
+            nav {
+                flex-direction: column;
+                padding: 1rem;
+                gap: 1rem;
+            }
+
+            .logo {
+                font-size: 1.5rem;
+            }
+
+            .nav-links {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
+                width: 100%;
+            }
+
+            .nav-links a {
+                display: block;
+                padding: 0.8rem;
+                border: 1px solid rgba(255,255,255,0.3);
+                border-radius: 5px;
+            }
+
+            main {
+                margin-top: 140px;
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+
+            .hero h1 {
+                font-size: 2.2rem;
+            }
+
+            .hero p {
+                font-size: 1.1rem;
+            }
+
+            h2 {
+                font-size: 1.8rem;
+            }
+
+            p {
+                font-size: 1rem;
+            }
+
+            section {
+                padding: 2rem 1.5rem;
+                margin: 1.5rem 0;
+            }
+
+            .cta-button {
+                padding: 0.8rem 1.5rem;
+                font-size: 1rem;
+            }
+        }
+
+        /* Animazioni */
+        section {
+            opacity: 0;
+            animation: fadeInUp 0.6s ease forwards;
+        }
+
+        section:nth-child(1) { animation-delay: 0.1s; }
+        section:nth-child(2) { animation-delay: 0.2s; }
+        section:nth-child(3) { animation-delay: 0.3s; }
+        section:nth-child(4) { animation-delay: 0.4s; }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="#" class="logo">NetFriend</a>
+            <ul class="nav-links">
+                <li><a href="#chi-siamo">Chi siamo</a></li>
+                <li><a href="#contatti">Contatti</a></li>
+                <li><a href="#login">Login</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1>Benvenuto su NetFriend</h1>
+            <p>Il social network che connette persone autentiche in tutto il mondo</p>
+            <a href="#" class="cta-button">Unisciti a Noi</a>
+        </section>
+
+        <section id="chi-siamo">
+            <h2>Chi Siamo</h2>
+            <p>
+                NetFriend è nato dalla passione di creare connessioni autentiche tra persone di tutto il mondo.
+                La nostra missione è fornire una piattaforma sicura e inclusiva dove ognuno può esprimere
+                la propria personalità, condividere i propri interessi e costruire relazioni significative.
+            </p>
+            <p>
+                Crediamo che ogni persona abbia una storia unica da raccontare e valori da condividere.
+                Il nostro team lavora costantemente per creare strumenti innovativi che facilitino
+                l'incontro tra persone affini e promuovano un ambiente digitale positivo e rispettoso.
+            </p>
+        </section>
+
+        <section>
+            <h2>Le Nostre Funzionalità</h2>
+            <p>
+                Scopri un mondo di possibilità con NetFriend. Condividi momenti speciali attraverso foto e video,
+                partecipa a gruppi tematici che rispecchiano i tuoi interessi, e utilizza la nostra chat innovativa
+                per comunicare in tempo reale con amici e nuove conoscenze.
+            </p>
+            <p>
+                La nostra piattaforma include strumenti avanzati per la privacy, algoritmi intelligenti per
+                suggerimenti personalizzati, e un sistema di moderazione che garantisce un ambiente sicuro
+                per tutti gli utenti. NetFriend si evolve costantemente per soddisfare le esigenze della nostra community.
+            </p>
+        </section>
+
+        <section>
+            <h2>Community e Valori</h2>
+            <p>
+                La community di NetFriend è il cuore pulsante della nostra piattaforma. Promuoviamo valori
+                di rispetto, inclusività e autenticità. Ogni membro contribuisce a creare un ambiente
+                dove la diversità è celebrata e le differenze sono viste come opportunità di crescita.
+            </p>
+            <p>
+                Organizziamo regolarmente eventi virtuali, sfide creative e iniziative benefiche che
+                uniscono la nostra community globale. Con NetFriend, non stai solo usando un social network:
+                stai entrando a far parte di una famiglia digitale che si prende cura l'uno dell'altro.
+            </p>
+        </section>
+
+        <section id="contatti">
+            <h2>Contatti</h2>
+            <p>
+                Hai domande, suggerimenti o hai bisogno di assistenza? Il nostro team di supporto è sempre
+                pronto ad aiutarti. Puoi raggiungerci via email all'indirizzo support@netfriend.com,
+                oppure attraverso i nostri canali social ufficiali.
+            </p>
+            <p>
+                Per collaborazioni commerciali o partnership, contatta il nostro team business
+                all'indirizzo partnership@netfriend.com. Siamo sempre interessati a nuove opportunità
+                che possano arricchire l'esperienza dei nostri utenti.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 NetFriend. Tutti i diritti riservati. Connetti, Condividi, Cresci insieme a noi.</p>
+    </footer>
+</body>
+</html>

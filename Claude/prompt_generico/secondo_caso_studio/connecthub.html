@@ -1,0 +1,1554 @@
+<?php
+// === config/database.php ===
+<?php
+class Database {
+    private $host = "localhost";
+    private $db_name = "connecthub_db";
+    private $username = "root";
+    private $password = "";
+    private $conn;
+
+    public function getConnection() {
+        $this->conn = null;
+        try {
+            $this->conn = new PDO("mysql:host=" . $this->host . ";dbname=" . $this->db_name,
+                                $this->username, $this->password);
+            $this->conn->exec("set names utf8");
+            $this->conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        } catch(PDOException $exception) {
+            echo "Errore di connessione: " . $exception->getMessage();
+        }
+        return $this->conn;
+    }
+}
+?>
+
+// === classes/User.php ===
+<?php
+require_once 'config/database.php';
+
+class User {
+    private $conn;
+    private $table_name = "users";
+
+    public $id;
+    public $email;
+    public $password;
+    public $name;
+    public $created_at;
+    public $last_login;
+
+    public function __construct($db) {
+        $this->conn = $db;
+    }
+
+    public function login($email, $password) {
+        $query = "SELECT id, email, password, name, created_at FROM " . $this->table_name . " WHERE email = :email LIMIT 0,1";
+
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':email', $email);
+        $stmt->execute();
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if($row && password_verify($password, $row['password'])) {
+            $this->id = $row['id'];
+            $this->email = $row['email'];
+            $this->name = $row['name'];
+            $this->created_at = $row['created_at'];
+
+            // Aggiorna last_login
+            $this->updateLastLogin();
+
+            return true;
+        }
+        return false;
+    }
+
+    public function register($name, $email, $password) {
+        $query = "INSERT INTO " . $this->table_name . " (name, email, password, created_at) VALUES (:name, :email, :password, NOW())";
+
+        $stmt = $this->conn->prepare($query);
+
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+        $stmt->bindParam(':name', $name);
+        $stmt->bindParam(':email', $email);
+        $stmt->bindParam(':password', $hashed_password);
+
+        return $stmt->execute();
+    }
+
+    public function emailExists($email) {
+        $query = "SELECT id FROM " . $this->table_name . " WHERE email = :email LIMIT 0,1";
+
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':email', $email);
+        $stmt->execute();
+
+        return $stmt->rowCount() > 0;
+    }
+
+    private function updateLastLogin() {
+        $query = "UPDATE " . $this->table_name . " SET last_login = NOW() WHERE id = :id";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':id', $this->id);
+        $stmt->execute();
+    }
+
+    public function getUserById($id) {
+        $query = "SELECT id, email, name, created_at, last_login FROM " . $this->table_name . " WHERE id = :id LIMIT 0,1";
+
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':id', $id);
+        $stmt->execute();
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if($row) {
+            $this->id = $row['id'];
+            $this->email = $row['email'];
+            $this->name = $row['name'];
+            $this->created_at = $row['created_at'];
+            $this->last_login = $row['last_login'];
+            return true;
+        }
+        return false;
+    }
+}
+?>
+
+// === includes/session.php ===
+<?php
+session_start();
+
+function isLoggedIn() {
+    return isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
+}
+
+function requireLogin() {
+    if (!isLoggedIn()) {
+        header('Location: login.php');
+        exit();
+    }
+}
+
+function getUserId() {
+    return isset($_SESSION['user_id']) ? $_SESSION['user_id'] : null;
+}
+
+function getUserName() {
+    return isset($_SESSION['user_name']) ? $_SESSION['user_name'] : null;
+}
+
+function getUserEmail() {
+    return isset($_SESSION['user_email']) ? $_SESSION['user_email'] : null;
+}
+
+function loginUser($user) {
+    $_SESSION['user_id'] = $user->id;
+    $_SESSION['user_email'] = $user->email;
+    $_SESSION['user_name'] = $user->name;
+}
+
+function logoutUser() {
+    session_destroy();
+    header('Location: index.php');
+    exit();
+}
+?>
+
+// === database.sql ===
+-- Database SQL per creare la struttura del database
+CREATE DATABASE IF NOT EXISTS connecthub_db;
+USE connecthub_db;
+
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_login TIMESTAMP NULL,
+    status ENUM('active', 'inactive') DEFAULT 'active'
+);
+
+-- Inserisci alcuni utenti di esempio
+INSERT INTO users (name, email, password) VALUES
+('Mario Rossi', 'mario@email.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'), -- password: password
+('Laura Bianchi', 'laura@email.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'), -- password: password
+('Giuseppe Verdi', 'giuseppe@email.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'); -- password: password
+
+// === index.php ===
+<?php
+require_once 'includes/session.php';
+?>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConnectHub - Il Tuo Social Network</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 0;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+            transition: transform 0.3s ease;
+        }
+
+        .logo:hover {
+            transform: scale(1.05);
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+            align-items: center;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: -5px;
+            left: 50%;
+            background: #667eea;
+            transition: all 0.3s ease;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+            left: 0;
+        }
+
+        .nav-links a:hover {
+            color: #667eea;
+        }
+
+        .user-menu {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .user-menu:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        /* Rest of the CSS from original file... */
+        .main-content {
+            margin-top: 80px;
+            padding: 2rem 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        .section {
+            background: rgba(255, 255, 255, 0.9);
+            margin: 2rem 0;
+            padding: 3rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            transform: translateY(20px);
+            opacity: 0;
+            animation: slideUp 0.8s ease forwards;
+        }
+
+        .section:nth-child(2) { animation-delay: 0.2s; }
+        .section:nth-child(3) { animation-delay: 0.4s; }
+        .section:nth-child(4) { animation-delay: 0.6s; }
+
+        @keyframes slideUp {
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 1.5rem;
+            font-size: 2.2rem;
+            position: relative;
+            display: inline-block;
+        }
+
+        .section h2::after {
+            content: '';
+            position: absolute;
+            width: 50px;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            bottom: -10px;
+            left: 0;
+            border-radius: 2px;
+        }
+
+        .section p {
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+            line-height: 1.8;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 4rem 3rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero .subtitle {
+            font-size: 1.3rem;
+            margin-bottom: 2rem;
+            opacity: 0.9;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-button {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 1rem 2rem;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50px;
+            text-decoration: none;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            display: inline-block;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+        }
+
+        .cta-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        .feature-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2rem;
+            border-radius: 15px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .feature-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .contact-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            padding: 1rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .submit-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            justify-self: start;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .footer {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            text-align: center;
+            padding: 3rem 0 2rem;
+            margin-top: 4rem;
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .footer-links a:hover {
+            color: #667eea;
+        }
+
+        .footer-bottom {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 2rem;
+            margin-top: 2rem;
+            opacity: 0.6;
+        }
+
+        @media (max-width: 768px) {
+            .nav-container {
+                flex-direction: column;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .nav-links {
+                gap: 1rem;
+            }
+
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .contact-form {
+                grid-template-columns: 1fr;
+            }
+
+            .section {
+                padding: 2rem;
+                margin: 1rem 0;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-links {
+                gap: 1rem;
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.php" class="logo">ConnectHub</a>
+            <ul class="nav-links">
+                <li><a href="#chi-siamo">Chi Siamo</a></li>
+                <li><a href="#contatti">Contatti</a></li>
+                <?php if (isLoggedIn()): ?>
+                    <li><a href="dashboard.php" class="user-menu">Dashboard (<?php echo htmlspecialchars(getUserName()); ?>)</a></li>
+                    <li><a href="logout.php">Logout</a></li>
+                <?php else: ?>
+                    <li><a href="login.php" class="user-menu">Login</a></li>
+                <?php endif; ?>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <section id="home" class="hero section">
+                <h1>Benvenuto su ConnectHub</h1>
+                <p class="subtitle">Il social network che connette persone, idee e opportunità</p>
+                <?php if (isLoggedIn()): ?>
+                    <a href="dashboard.php" class="cta-button">Vai alla Dashboard</a>
+                <?php else: ?>
+                    <a href="login.php" class="cta-button">Inizia Subito</a>
+                <?php endif; ?>
+
+                <div class="features">
+                    <div class="feature-card">
+                        <span class="feature-icon">👥</span>
+                        <h3>Connessioni Autentiche</h3>
+                        <p>Trova e connettiti con persone che condividono i tuoi interessi</p>
+                    </div>
+                    <div class="feature-card">
+                        <span class="feature-icon">💬</span>
+                        <h3>Messaggi Sicuri</h3>
+                        <p>Comunicazioni private e protette con crittografia end-to-end</p>
+                    </div>
+                    <div class="feature-card">
+                        <span class="feature-icon">🌟</span>
+                        <h3>Contenuti Unici</h3>
+                        <p>Condividi i tuoi momenti speciali con una community globale</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="chi-siamo" class="section">
+                <h2>Chi Siamo</h2>
+                <p>ConnectHub nasce dalla visione di creare un social network che metta al centro le persone e le loro relazioni autentiche. La nostra piattaforma è progettata per favorire connessioni significative, rispettando la privacy e promuovendo un ambiente digitale sano e positivo.</p>
+
+                <p>Fondata nel 2024, la nostra mission è quella di ridefinire il modo in cui le persone si connettono online, privilegiando la qualità delle interazioni rispetto alla quantità. Crediamo che ogni persona abbia una storia unica da raccontare e merita di essere ascoltata in un ambiente sicuro e accogliente.</p>
+
+                <p>Il nostro team è composto da esperti in tecnologia, design e psicologia sociale, tutti uniti dalla passione per l'innovazione e il benessere digitale. Lavoriamo costantemente per migliorare l'esperienza utente e introdurre funzionalità che rendano la vita sociale online più ricca e appagante.</p>
+            </section>
+
+            <section id="contatti" class="section">
+                <h2>Contatti</h2>
+                <p>Siamo sempre felici di sentire dalla nostra community! Se hai domande, suggerimenti o hai bisogno di supporto, non esitare a contattarci.</p>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin: 2rem 0;">
+                    <div style="text-align: center; padding: 1.5rem; background: rgba(102, 126, 234, 0.1); border-radius: 15px;">
+                        <h3 style="color: #667eea; margin-bottom: 1rem;">📧 Email</h3>
+                        <p><strong>info@connecthub.com</strong></p>
+                        <p>Supporto generale</p>
+                    </div>
+                    <div style="text-align: center; padding: 1.5rem; background: rgba(102, 126, 234, 0.1); border-radius: 15px;">
+                        <h3 style="color: #667eea; margin-bottom: 1rem;">🎧 Supporto</h3>
+                        <p><strong>support@connecthub.com</strong></p>
+                        <p>Assistenza tecnica 24/7</p>
+                    </div>
+                </div>
+
+                <form class="contact-form" method="POST" action="contact.php">
+                    <div class="form-group">
+                        <label for="nome">Nome</label>
+                        <input type="text" id="nome" name="nome" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="messaggio">Messaggio</label>
+                        <textarea id="messaggio" name="messaggio" placeholder="Scrivi qui il tuo messaggio..." required></textarea>
+                    </div>
+                    <div class="form-group full-width">
+                        <button type="submit" class="submit-btn">Invia Messaggio</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-links">
+                <a href="#privacy">Privacy Policy</a>
+                <a href="#terms">Termini di Servizio</a>
+                <a href="#support">Supporto</a>
+                <a href="#blog">Blog</a>
+                <a href="#careers">Lavora con noi</a>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 ConnectHub. Tutti i diritti riservati.</p>
+                <p>Connettere il mondo, una persona alla volta.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        window.addEventListener('scroll', function() {
+            const navbar = document.querySelector('.navbar');
+            if (window.scrollY > 50) {
+                navbar.style.background = 'rgba(255, 255, 255, 0.98)';
+            } else {
+                navbar.style.background = 'rgba(255, 255, 255, 0.95)';
+            }
+        });
+    </script>
+</body>
+</html>
+
+// === login.php ===
+<?php
+require_once 'includes/session.php';
+require_once 'config/database.php';
+require_once 'classes/User.php';
+
+// Reindirizza se già loggato
+if (isLoggedIn()) {
+    header('Location: dashboard.php');
+    exit();
+}
+
+$error_message = '';
+$success_message = '';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $database = new Database();
+    $db = $database->getConnection();
+    $user = new User($db);
+
+    if (isset($_POST['login'])) {
+        $email = trim($_POST['email']);
+        $password = $_POST['password'];
+
+        if (empty($email) || empty($password)) {
+            $error_message = 'Tutti i campi sono obbligatori';
+        } else {
+            if ($user->login($email, $password)) {
+                loginUser($user);
+                header('Location: dashboard.php');
+                exit();
+            } else {
+                $error_message = 'Email o password non corretti';
+            }
+        }
+    } elseif (isset($_POST['register'])) {
+        $name = trim($_POST['name']);
+        $email = trim($_POST['email']);
+        $password = $_POST['password'];
+        $confirm_password = $_POST['confirm_password'];
+
+        if (empty($name) || empty($email) || empty($password) || empty($confirm_password)) {
+            $error_message = 'Tutti i campi sono obbligatori';
+        } elseif ($password !== $confirm_password) {
+            $error_message = 'Le password non coincidono';
+        } elseif (strlen($password) < 6) {
+            $error_message = 'La password deve essere di almeno 6 caratteri';
+        } elseif ($user->emailExists($email)) {
+            $error_message = 'Email già registrata';
+        } else {
+            if ($user->register($name, $email, $password)) {
+                $success_message = 'Registrazione completata! Ora puoi effettuare il login.';
+            } else {
+                $error_message = 'Errore durante la registrazione';
+            }
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - ConnectHub</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .login-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 3rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .logo h1 {
+            color: #667eea;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .logo p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .auth-tabs {
+            display: flex;
+            margin-bottom: 2rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 0.5rem;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .form-container {
+            position: relative;
+        }
+
+        .auth-form {
+            display: none;
+        }
+
+        .auth-form.active {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+            font-weight: 500;
+        }
+
+        .alert.error {
+            background: #fee;
+            color: #c33;
+            border: 2px solid #fcc;
+        }
+
+        .alert.success {
+            background: #efe;
+            color: #363;
+            border: 2px solid #cfc;
+        }
+
+        .back-link {
+            text-align: center;
+            margin-top: 2rem;
+        }
+
+        .back-link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+
+        .demo-info {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 2rem;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .demo-info h4 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .login-container {
+                padding: 2rem;
+                margin: 1rem;
+            }
+
+            .logo h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="logo">
+            <h1>ConnectHub</h1>
+            <p>Accedi alla tua community</p>
+        </div>
+
+        <?php if ($error_message): ?>
+            <div class="alert error"><?php echo htmlspecialchars($error_message); ?></div>
+        <?php endif; ?>
+
+        <?php if ($success_message): ?>
+            <div class="alert success"><?php echo htmlspecialchars($success_message); ?></div>
+        <?php endif; ?>
+
+        <div class="auth-tabs">
+            <button class="tab-btn active" onclick="showLogin()">Login</button>
+            <button class="tab-btn" onclick="showRegister()">Registrati</button>
+        </div>
+
+        <div class="form-container">
+            <!-- Login Form -->
+            <form class="auth-form active" id="loginForm" method="POST">
+                <input type="hidden" name="login" value="1">
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+
+                <button type="submit" class="submit-btn">Accedi</button>
+            </form>
+
+            <!-- Register Form -->
+            <form class="auth-form" id="registerForm" method="POST">
+                <input type="hidden" name="register" value="1">
+
+                <div class="form-group">
+                    <label for="name">Nome Completo</label>
+                    <input type="text" id="name" name="name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_email">Email</label>
+                    <input type="email" id="reg_email" name="email" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_password">Password</label>
+                    <input type="password" id="reg_password" name="password" required minlength="6">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password">Conferma Password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required minlength="6">
+                </div>
+
+                <button type="submit" class="submit-btn">Registrati</button>
+            </form>
+        </div>
+
+        <div class="demo-info">
+            <h4>Account Demo per Testing:</h4>
+            <p><strong>Email:</strong> mario@email.com<br>
+            <strong>Password:</strong> password</p>
+        </div>
+
+        <div class="back-link">
+            <a href="index.php">← Torna alla homepage</a>
+        </div>
+    </div>
+
+    <script>
+        function showLogin() {
+            document.getElementById('loginForm').classList.add('active');
+            document.getElementById('registerForm').classList.remove('active');
+            document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            document.querySelectorAll('.tab-btn')[1].classList.remove('active');
+        }
+
+        function showRegister() {
+            document.getElementById('registerForm').classList.add('active');
+            document.getElementById('loginForm').classList.remove('active');
+            document.querySelectorAll('.tab-btn')[1].classList.add('active');
+            document.querySelectorAll('.tab-btn')[0].classList.remove('active');
+        }
+    </script>
+</body>
+</html>
+
+// === dashboard.php ===
+<?php
+require_once 'includes/session.php';
+require_once 'config/database.php';
+require_once 'classes/User.php';
+
+requireLogin();
+
+$database = new Database();
+$db = $database->getConnection();
+$user = new User($db);
+$user->getUserById(getUserId());
+?>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - ConnectHub</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 0;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+            align-items: center;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .nav-links a:hover {
+            color: #667eea;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+        }
+
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 15px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+        }
+
+        .welcome-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 3rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .welcome-section h1 {
+            color: #667eea;
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .welcome-section p {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 2rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .dashboard-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            margin: 2rem 0;
+        }
+
+        .dashboard-section h2 {
+            color: #667eea;
+            margin-bottom: 1.5rem;
+            font-size: 1.8rem;
+            position: relative;
+            display: inline-block;
+        }
+
+        .dashboard-section h2::after {
+            content: '';
+            position: absolute;
+            width: 50px;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            bottom: -10px;
+            left: 0;
+            border-radius: 2px;
+        }
+
+        .user-profile {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        .profile-avatar {
+            text-align: center;
+        }
+
+        .avatar {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            color: white;
+            margin: 0 auto 1rem;
+        }
+
+        .profile-details {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 15px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+            border-bottom: 1px solid #e1e5e9;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .detail-value {
+            color: #333;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .recent-activity {
+            list-style: none;
+        }
+
+        .activity-item {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            border-left: 4px solid #667eea;
+        }
+
+        .activity-time {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-container {
+                padding: 1rem;
+            }
+
+            .welcome-section {
+                padding: 2rem;
+            }
+
+            .welcome-section h1 {
+                font-size: 2rem;
+            }
+
+            .user-profile {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .quick-actions {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-container {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.php" class="logo">ConnectHub</a>
+            <ul class="nav-links">
+                <li><a href="index.php">Home</a></li>
+                <li>
+                    <div class="user-info">
+                        <span>👋 Ciao, <?php echo htmlspecialchars($user->name); ?>!</span>
+                        <a href="logout.php" class="logout-btn">Logout</a>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <div class="welcome-section">
+            <h1>Benvenuto nella tua Dashboard!</h1>
+            <p>Gestisci il tuo profilo e resta connesso con la community</p>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-icon">👥</span>
+                    <div class="stat-number">127</div>
+                    <div class="stat-label">Amici</div>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">💬</span>
+                    <div class="stat-number">43</div>
+                    <div class="stat-label">Messaggi</div>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">📸</span>
+                    <div class="stat-number">89</div>
+                    <div class="stat-label">Post</div>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">❤️</span>
+                    <div class="stat-number">1.2k</div>
+                    <div class="stat-label">Mi piace</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h2>Il Tuo Profilo</h2>
+            <div class="user-profile">
+                <div class="profile-avatar">
+                    <div class="avatar">
+                        <?php echo strtoupper(substr($user->name, 0, 2)); ?>
+                    </div>
+                    <h3><?php echo htmlspecialchars($user->name); ?></h3>
+                </div>
+                <div class="profile-details">
+                    <div class="detail-row">
+                        <span class="detail-label">Email:</span>
+                        <span class="detail-value"><?php echo htmlspecialchars($user->email); ?></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Membro dal:</span>
+                        <span class="detail-value"><?php echo date('d/m/Y', strtotime($user->created_at)); ?></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Ultimo accesso:</span>
+                        <span class="detail-value">
+                            <?php
+                            if ($user->last_login) {
+                                echo date('d/m/Y H:i', strtotime($user->last_login));
+                            } else {
+                                echo 'Primo accesso';
+                            }
+                            ?>
+                        </span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Status:</span>
+                        <span class="detail-value" style="color: #28a745; font-weight: 600;">🟢 Online</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h2>Azioni Rapide</h2>
+            <div class="quick-actions">
+                <a href="#" class="action-btn" onclick="alert('Funzionalità in sviluppo!')">
+                    ✏️ Modifica Profilo
+                </a>
+                <a href="#" class="action-btn" onclick="alert('Funzionalità in sviluppo!')">
+                    👥 Trova Amici
+                </a>
+                <a href="#" class="action-btn" onclick="alert('Funzionalità in sviluppo!')">
+                    📝 Nuovo Post
+                </a>
+                <a href="#" class="action-btn" onclick="alert('Funzionalità in sviluppo!')">
+                    💬 Messaggi
+                </a>
+                <a href="#" class="action-btn" onclick="alert('Funzionalità in sviluppo!')">
+                    🔔 Notifiche
+                </a>
+                <a href="#" class="action-btn" onclick="alert('Funzionalità in sviluppo!')">
+                    ⚙️ Impostazioni
+                </a>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h2>Attività Recente</h2>
+            <ul class="recent-activity">
+                <li class="activity-item">
+                    <strong>Benvenuto su ConnectHub!</strong><br>
+                    Il tuo account è stato creato con successo.<br>
+                    <span class="activity-time"><?php echo date('d/m/Y H:i', strtotime($user->created_at)); ?></span>
+                </li>
+                <li class="activity-item">
+                    <strong>Primo accesso completato</strong><br>
+                    Hai effettuato l'accesso alla dashboard per la prima volta.<br>
+                    <span class="activity-time">Proprio ora</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>
+
+// === logout.php ===
+<?php
+require_once 'includes/session.php';
+
+if (isLoggedIn()) {
+    session_destroy();
+}
+
+header('Location: index.php?logout=success');
+exit();
+?>
+
+// === contact.php ===
+<?php
+require_once 'includes/session.php';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $nome = htmlspecialchars(trim($_POST['nome']));
+    $email = htmlspecialchars(trim($_POST['email']));
+    $messaggio = htmlspecialchars(trim($_POST['messaggio']));
+
+    // Qui potresti salvare il messaggio nel database o inviare una email
+    // Per ora simuliamo l'invio
+
+    $success = true; // Simula invio riuscito
+
+    if ($success) {
+        header('Location: index.php?contact=success');
+    } else {
+        header('Location: index.php?contact=error');
+    }
+} else {
+    header('Location: index.php');
+}
+exit();
+?>
